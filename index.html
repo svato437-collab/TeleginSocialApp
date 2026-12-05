@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TeleginSocial — мини-соцсеть</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+  body { background: #f0f2f5; color: #1c1e21; min-height: 100vh; }
+
+  /* ---- Шапка ---- */
+  header {
+    background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.1);
+    padding: 12px 20px; display: flex; justify-content: space-between;
+    align-items: center; position: sticky; top: 0; z-index: 100;
+  }
+  header h1 { color: #1877f2; font-size: 22px; }
+  .user-info { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+  .user-info span { color: #555; }
+
+  button {
+    cursor: pointer; border: none; border-radius: 6px;
+    padding: 8px 16px; font-size: 14px; font-weight: 600;
+    transition: .2s; background: #1877f2; color: #fff;
+  }
+  button:hover { background: #166fe5; }
+  button.secondary { background: #e4e6eb; color: #1c1e21; }
+  button.secondary:hover { background: #d8dade; }
+  button.danger { background: #e74c3c; }
+  button.danger:hover { background: #c0392b; }
+
+  /* ---- Контейнер ---- */
+  .container { max-width: 640px; margin: 24px auto; padding: 0 16px; }
+
+  /* ---- Авторизация ---- */
+  #authScreen {
+    display: flex; justify-content: center; align-items: center;
+    min-height: calc(100vh - 60px); padding: 20px;
+  }
+  .auth-card {
+    background: #fff; padding: 32px; border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0,0,0,.1); width: 100%; max-width: 400px;
+  }
+  .auth-card h2 { text-align: center; margin-bottom: 20px; color: #1877f2; }
+  .auth-card input {
+    width: 100%; padding: 12px; margin-bottom: 12px;
+    border: 1px solid #ccd0d5; border-radius: 6px; font-size: 15px;
+  }
+  .auth-card input:focus { outline: none; border-color: #1877f2; }
+  .auth-card button { width: 100%; padding: 12px; font-size: 15px; }
+  .switch-link {
+    text-align: center; margin-top: 16px; font-size: 14px; color: #1877f2;
+    cursor: pointer; user-select: none;
+  }
+  .switch-link:hover { text-decoration: underline; }
+  .error { color: #e74c3c; font-size: 13px; margin-bottom: 10px; text-align: center; }
+
+  /* ---- Форма поста ---- */
+  .create-post {
+    background: #fff; padding: 16px; border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.1); margin-bottom: 20px;
+  }
+  .create-post textarea {
+    width: 100%; min-height: 70px; padding: 10px; resize: vertical;
+    border: 1px solid #ccd0d5; border-radius: 8px; font-size: 15px;
+    font-family: inherit;
+  }
+  .create-post textarea:focus { outline: none; border-color: #1877f2; }
+  .create-post .row {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 10px;
+  }
+  .char-count { font-size: 12px; color: #888; }
+
+  /* ---- Пост ---- */
+  .post {
+    background: #fff; border-radius: 12px; padding: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.1); margin-bottom: 16px;
+    animation: fadeIn .3s;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; } }
+  .post-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .avatar {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: linear-gradient(135deg, #1877f2, #8e44ad);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: bold; font-size: 16px; flex-shrink: 0;
+  }
+  .post-meta { flex: 1; }
+  .post-author { font-weight: 600; font-size: 15px; }
+  .post-time { font-size: 12px; color: #888; }
+  .post-content {
+    font-size: 15px; line-height: 1.5; white-space: pre-wrap;
+    word-wrap: break-word; margin-bottom: 12px;
+  }
+  .post-actions { display: flex; gap: 8px; border-top: 1px solid #eee; padding-top: 10px; }
+  .post-actions button {
+    background: transparent; color: #555; padding: 6px 12px; font-size: 13px;
+  }
+  .post-actions button:hover { background: #f0f2f5; }
+  .post-actions button.liked { color: #e74c3c; }
+  .post-actions button.delete-btn { color: #e74c3c; margin-left: auto; }
+
+  .empty { text-align: center; color: #888; padding: 40px; font-size: 15px; }
+
+  .hidden { display: none !important; }
+
+  /* ---- Адаптив ---- */
+  @media (max-width: 480px) {
+    header h1 { font-size: 18px; }
+    .user-info span { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🌐 MySocial</h1>
+  <div class="user-info">
+    <span id="headerUser"></span>
+    <button class="secondary hidden" id="logoutBtn">Выйти</button>
+  </div>
+</header>
+
+<!-- ЭКРАН АВТОРИЗАЦИИ -->
+<div id="authScreen">
+  <div class="auth-card">
+    <h2 id="authTitle">Вход</h2>
+    <div class="error hidden" id="authError"></div>
+    <input type="text" id="usernameInput" placeholder="Имя пользователя" maxlength="20">
+    <input type="password" id="passwordInput" placeholder="Пароль" maxlength="40">
+    <input type="password" id="passwordConfirm" placeholder="Повторите пароль" class="hidden" maxlength="40">
+    <button id="authSubmit">Войти</button>
+    <div class="switch-link" id="switchAuth">Нет аккаунта? Зарегистрироваться</div>
+  </div>
+</div>
+
+<!-- ЭКРАН ЛЕНТЫ -->
+<div class="container hidden" id="feedScreen">
+  <div class="create-post">
+    <textarea id="postInput" placeholder="Что у вас нового?" maxlength="500"></textarea>
+    <div class="row">
+      <span class="char-count"><span id="charCount">0</span>/500</span>
+      <button id="publishBtn">Опубликовать</button>
+    </div>
+  </div>
+  <div id="feed"></div>
+</div>
+
+<script>
+// ============================================================
+//  MySocial — простая соцсеть на localStorage
+// ============================================================
+
+const DB = {
+  users: 'mysocial_users',
+  posts: 'mysocial_posts',
+  session: 'mysocial_session'
+};
+
+// ---------- Хранилище ----------
+const store = {
+  get(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch { return fallback; }
+  },
+  set(key, value) {
+    localStorage.setItem(key, JSON.stringify(value));
+  }
+};
+
+const getUsers = () => store.get(DB.users, []);
+const setUsers = u => store.set(DB.users, u);
+const getPosts = () => store.get(DB.posts, []);
+const setPosts = p => store.set(DB.posts, p);
+const getSession = () => store.get(DB.session, null);
+const setSession = s => s ? store.set(DB.session, s) : localStorage.removeItem(DB.session);
+
+// ---------- Простое "хеширование" пароля (демо!) ----------
+// ВНИМАНИЕ: это НЕ безопасно, только для демонстрации. Для реального
+// приложения нужен сервер с настоящим хешированием (bcrypt и т.п.).
+function simpleHash(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) {
+    h = (h << 5) - h + str.charCodeAt(i);
+    h |= 0;
+  }
+  return 'h' + Math.abs(h).toString(36);
+}
+
+// ---------- DOM ----------
+const $ = id => document.getElementById(id);
+const authScreen = $('authScreen');
+const feedScreen = $('feedScreen');
+const authTitle = $('authTitle');
+const authError = $('authError');
+const usernameInput = $('usernameInput');
+const passwordInput = $('passwordInput');
+const passwordConfirm = $('passwordConfirm');
+const authSubmit = $('authSubmit');
+const switchAuth = $('switchAuth');
+const logoutBtn = $('logoutBtn');
+const headerUser = $('headerUser');
+const postInput = $('postInput');
+const charCount = $('charCount');
+const publishBtn = $('publishBtn');
+const feed = $('feed');
+
+let isLoginMode = true;
+
+// ---------- Переключение режима вход/регистрация ----------
+switchAuth.addEventListener('click', () => {
+  isLoginMode = !isLoginMode;
+  authTitle.textContent = isLoginMode ? 'Вход' : 'Регистрация';
+  authSubmit.textContent = isLoginMode ? 'Войти' : 'Зарегистрироваться';
+  switchAuth.textContent = isLoginMode
+    ? 'Нет аккаунта? Зарегистрироваться'
+    : 'Уже есть аккаунт? Войти';
+  passwordConfirm.classList.toggle('hidden', isLoginMode);
+  authError.classList.add('hidden');
+});
+
+function showError(msg) {
+  authError.textContent = msg;
+  authError.classList.remove('hidden');
+}
+
+// ---------- Вход / регистрация ----------
+authSubmit.addEventListener('click', () => {
+  const username = usernameInput.value.trim();
+  const password = passwordInput.value;
+
+  if (username.length < 2) return showError('Имя слишком короткое (мин. 2 символа)');
+  if (password.length < 4) return showError('Пароль слишком короткий (мин. 4 символа)');
+
+  const users = getUsers();
+
+  if (isLoginMode) {
+    // Вход
+    const user = users.find(u => u.username.toLowerCase() === username.toLowerCase());
+    if (!user) return showError('Пользователь не найден');
+    if (user.password !== simpleHash(password)) return showError('Неверный пароль');
+    setSession({ username: user.username });
+    enterApp();
+  } else {
+    // Регистрация
+    if (password !== passwordConfirm.value) return showError('Пароли не совпадают');
+    if (users.some(u => u.username.toLowerCase() === username.toLowerCase()))
+      return showError('Такое имя уже занято');
+
+    users.push({
+      username,
+      password: simpleHash(password),
+      createdAt: Date.now()
+    });
+    setUsers(users);
+    setSession({ username });
+    enterApp();
+  }
+});
+
+// Enter = отправка формы
+[usernameInput, passwordInput, passwordConfirm].forEach(input => {
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') authSubmit.click();
+  });
+});
+
+// ---------- Выход ----------
+logoutBtn.addEventListener('click', () => {
+  if (!confirm('Выйти из аккаунта?')) return;
+  setSession(null);
+  authScreen.classList.remove('hidden');
+  feedScreen.classList.add('hidden');
+  logoutBtn.classList.add('hidden');
+  headerUser.textContent = '';
+  usernameInput.value = '';
+  passwordInput.value = '';
+  passwordConfirm.value = '';
+});
+
+// ---------- Вход в приложение ----------
+function enterApp() {
+  const session = getSession();
+  authScreen.classList.add('hidden');
+  feedScreen.classList.remove('hidden');
+  logoutBtn.classList.remove('hidden');
+  headerUser.textContent = '👤 ' + session.username;
+  authError.classList.add('hidden');
+  passwordInput.value = '';
+  passwordConfirm.value = '';
+  renderFeed();
+}
+
+// ---------- Счётчик символов ----------
+postInput.addEventListener('input', () => {
+  charCount.textContent = postInput.value.length;
+});
+
+// ---------- Публикация ----------
+publishBtn.addEventListener('click', () => {
+  const text = postInput.value.trim();
+  if (!text) return alert('Напишите что-нибудь!');
+  if (text.length > 500) return alert('Слишком длинный пост (макс. 500)');
+
+  const session = getSession();
+  const posts = getPosts();
+  posts.unshift({
+    id: Date.now() + Math.random().toString(36).slice(2),
+    author: session.username,
+    content: text,
+    createdAt: Date.now(),
+    likes: []
+  });
+  setPosts(posts);
+  postInput.value = '';
+  charCount.textContent = '0';
+  renderFeed();
+});
+
+// ---------- Отрисовка ленты ----------
+function timeAgo(ts) {
+  const diff = Math.floor((Date.now() - ts) / 1000);
+  if (diff < 60) return 'только что';
+  if (diff < 3600) return `${Math.floor(diff / 60)} мин. назад`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)} ч. назад`;
+  if (diff < 604800) return `${Math.floor(diff / 86400)} дн. назад`;
+  return new Date(ts).toLocaleDateString('ru-RU');
+}
+
+function escapeHtml(str) {
+  return str.replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+function renderFeed() {
+  const session = getSession();
+  const posts = getPosts();
+
+  if (posts.length === 0) {
+    feed.innerHTML = '<div class="empty">Пока нет постов. Будьте первым! ✍️</div>';
+    return;
+  }
+
+  feed.innerHTML = posts.map(post => {
+    const liked = post.likes.includes(session.username);
+    const isOwner = post.author === session.username;
+    return `
+      <div class="post" data-id="${post.id}">
+        <div class="post-header">
+          <div class="avatar">${escapeHtml(post.author[0].toUpperCase())}</div>
+          <div class="post-meta">
+            <div class="post-author">${escapeHtml(post.author)}</div>
+            <div class="post-time">${timeAgo(post.createdAt)}</div>
+          </div>
+        </div>
+        <div class="post-content">${escapeHtml(post.content)}</div>
+        <div class="post-actions">
+          <button class="like-btn ${liked ? 'liked' : ''}" data-id="${post.id}">
+            ${liked ? '❤️' : '🤍'} ${post.likes.length}
+          </button>
+          ${isOwner ? `<button class="delete-btn" data-id="${post.id}">🗑 Удалить</button>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // Обработчики
+  feed.querySelectorAll('.like-btn').forEach(btn => {
+    btn.addEventListener('click', () => toggleLike(btn.dataset.id));
+  });
+  feed.querySelectorAll('.delete-btn').forEach(btn => {
+    btn.addEventListener('click', () => deletePost(btn.dataset.id));
+  });
+}
+
+// ---------- Лайки ----------
+function toggleLike(postId) {
+  const session = getSession();
+  const posts = getPosts();
+  const post = posts.find(p => p.id === postId);
+  if (!post) return;
+
+  const idx = post.likes.indexOf(session.username);
+  if (idx === -1) post.likes.push(session.username);
+  else post.likes.splice(idx, 1);
+
+  setPosts(posts);
+  renderFeed();
+}
+
+// ---------- Удаление ----------
+function deletePost(postId) {
+  if (!confirm('Удалить пост?')) return;
+  const posts = getPosts().filter(p => p.id !== postId);
+  setPosts(posts);
+  renderFeed();
+}
+
+// ---------- Автозапуск ----------
+(function init() {
+  const session = getSession();
+  if (session) {
+    enterApp();
+  } else {
+    authScreen.classList.remove('hidden');
+  }
+})();
+</script>
+</body>
+</html>
